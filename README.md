@@ -1,82 +1,57 @@
 # IBS Care AI
 
-**Educational synthetic-data diary demonstration** for tracking symptoms, food, lifestyle, and bowel patterns — with charts, export, and a simple educational chat.
+A diary for tracking IBS symptoms, food, sleep and bowel patterns, with charts, export and private user accounts.
 
-> ⚠️ **Not a production healthcare product.**
-> Do **not** enter real patient, personal, or health data. This is a runnable demo only.
+> **Not a medical product.** It does not diagnose or treat. It has not had a legal, clinical or independent security review, so use made-up data only.
 
----
+![Dashboard](./ibs2.png)
+![Assistant](./IBS1.png)
 
-## Screenshots
+## Features
+- Register with email confirmation, sign in, reset password, delete account
+- Private diaries: symptoms, food, lifestyle and bowel movements
+- Charts, CSV export and print to PDF
+- Groups similar days using K-Means (needs 14 days with pain, bloating and sleep)
+- Rule-based educational assistant (not a live AI model)
 
-### Application Overview
-
-![IBS Care AI - Screenshot 1](./IBS1.png)
-
-### Application Dashboard
-
-![IBS Care AI - Screenshot 2](./ibs2.png)
-
----
-
-## What This Project Includes
-
-| Layer | Stack |
+## Technology
+| Part | Tools |
 |---|---|
-| Frontend | React 19, Vite, TypeScript, Tailwind CSS v4, Recharts |
-| Backend | Java 21, Spring Boot REST API |
-| Database | MySQL 8 + Flyway migrations |
-| AI Service | Python / FastAPI (private K-Means clustering) |
-| Runtime | Docker Compose (4 services) |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Recharts |
+| Backend | Java 21, Spring Boot 4.2, Spring Security |
+| Database | MySQL 8.4, Flyway |
+| Analysis | Python, FastAPI, scikit-learn |
+| Runtime | Docker Compose, Nginx, Mailpit (test mailbox) |
 
-### Features That Work
+## Run it
+1. Install Docker Desktop.
+2. Copy `.env.example` to `.env` and set two different, strong database passwords.
+3. Start the app:
 
-- Responsive overview + symptom / food / lifestyle / bowel diaries
-- Time-filtered charts
-- Validated add / delete forms
-- CSV export and browser print-to-PDF
-- Country, timezone, and unit preferences (browser-local)
-- Educational library + deterministic educational chat (not an LLM)
-- **Figma / static preview:** Entries stored in `localStorage`
-- **Docker mode:** Frontend → Spring Boot → MySQL persistence
-- Java unit tests and Python tests run during image builds
+```sh
+docker compose up --build -d --wait
+```
 
-### Important Limitations
+- App: http://localhost:8088
+- Test mailbox: http://localhost:8025 (emails are caught here, not delivered)
 
-- The Docker diary is **public and shared** — anyone can list, add, and delete synthetic entries.
-- No registration, authentication, patient ownership, roles, consent, audit trail, encryption, or compliance claims.
-- Lifestyle = sleep value + notes; food = title + notes (not normalized ingredients).
-- Python clustering API is internal only; the frontend does not call it yet.
-- This is a **demonstration**, not a finished clinical platform.
+## Tests
+```sh
+pnpm install --frozen-lockfile
+pnpm test
+```
 
----
+With the app running (PowerShell):
 
-## Prerequisites
+```powershell
+docker run --rm --network ibs-care-ai-demo_public -v "${PWD}\tests:/tests" python:3.12-slim python /tests/api_test.py http://frontend:8080
+```
 
-**Recommended:** Docker Engine / Desktop with Compose v2 and at least 4 GB free memory.
+Java and Python tests run when the Docker images are built.
 
-Docker supplies Java 21, Maven, Node 22, MySQL 8, and Python 3.12.
-
-**Frontend-only local work:** Node 22 + Corepack / pnpm.
-
----
-
-## Quick Start (All Services)
-
-```bash
-# 1. Clone the repository
-git clone <your-repo-url>
-cd <repo-name>
-
-# 2. Create environment file
-cp .env.example .env
-
-# 3. Generate two strong, distinct passwords and put them in .env
-openssl rand -hex 32   # DB_PASSWORD
-openssl rand -hex 32   # DB_ROOT_PASSWORD
-
-# 4. Build and start all services
-docker compose up --build -d
-
-# 5. Watch backend logs until the application has started
-docker compose logs -f backend
+## Still needed before real users
+- HTTPS hosting and a real email provider
+- Encrypted automatic backups and monitoring
+- Legal review of the privacy notice and consent
+- Review of health content by a doctor or dietitian
+- Independent security test
