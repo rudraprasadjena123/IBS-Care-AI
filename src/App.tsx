@@ -52,7 +52,7 @@ function Panel({ children, className = '' }: { children: React.ReactNode; classN
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2';
 const input = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-700';
 
-function EntryDialog({ close, save, initialKind }: { close: () => void; save: (entry: Entry) => Promise<void>; initialKind: string }) {
+function EntryDialog({ close, save, initialKind, entry }: { close: () => void; save: (entry: Entry) => Promise<void>; initialKind: string; entry?: Entry }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState(initialKind);
   const [busy, setBusy] = useState(false);
@@ -63,20 +63,20 @@ function EntryDialog({ close, save, initialKind }: { close: () => void; save: (e
     return () => { previous?.focus(); };
   }, []);
   return <dialog ref={ref} onCancel={close} aria-modal="true" aria-labelledby="entry-heading" className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-6 text-[#243c39] shadow-xl backdrop:bg-slate-950/40">
-    <div className="mb-5 flex items-center justify-between"><h2 id="entry-heading" className="text-xl font-semibold">A moment for your health</h2><button onClick={close} className={button} aria-label="Close entry form"><X className="h-5 w-5" /></button></div>
+    <div className="mb-5 flex items-center justify-between"><h2 id="entry-heading" className="text-xl font-semibold">{entry ? 'Edit entry' : 'A moment for your health'}</h2><button onClick={close} className={button} aria-label="Close entry form"><X className="h-5 w-5" /></button></div>
     <p className="mb-5 text-sm text-slate-600">Small check-ins help build a clearer picture. Use synthetic data only.</p>
     <form className="space-y-4" onSubmit={async event => {
       event.preventDefault(); const data = new FormData(event.currentTarget); setBusy(true); setError('');
-      try { await save({ id: crypto.randomUUID(), kind, title: String(data.get('title')), severity: Number(data.get('severity')), notes: String(data.get('notes')), occurredAt: new Date(String(data.get('date'))).toISOString() }); close(); }
+      try { await save({ id: entry?.id ?? crypto.randomUUID(), kind, title: String(data.get('title')), severity: Number(data.get('severity')), notes: String(data.get('notes')), occurredAt: new Date(String(data.get('date'))).toISOString() }); close(); }
       catch { setError('Could not save your entry. Please try again.'); } finally { setBusy(false); }
     }}>
       <label className="block text-sm font-medium">Entry type<select value={kind} onChange={e => setKind(e.target.value)} className={`${input} mt-2`}>{Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label className="block text-sm font-medium">What would you like to record?<TitleField kind={kind} className={`${input} mt-2`} /></label>
+      <label className="block text-sm font-medium">What would you like to record?<TitleField kind={kind} initial={entry?.title} className={`${input} mt-2`} /></label>
       <div className="grid grid-cols-2 gap-4">
-        <label className="block text-sm font-medium">{kind === 'symptom' ? 'Severity (0–10)' : kind === 'bowel' ? 'Bristol type (1–7)' : kind === 'lifestyle' ? 'Sleep (hours)' : 'Rating (optional)'}<input name="severity" type="number" min={kind === 'bowel' ? 1 : 0} max={kind === 'bowel' ? 7 : kind === 'lifestyle' ? 24 : 10} step={kind === 'lifestyle' ? 0.5 : 1} defaultValue={kind === 'bowel' ? 4 : 3} required className={`${input} mt-2`} /></label>
-        <label className="block text-sm font-medium">Date & time<input name="date" type="datetime-local" required defaultValue={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} className={`${input} mt-2`} /></label>
+        <label className="block text-sm font-medium">{kind === 'symptom' ? 'Severity (0–10)' : kind === 'bowel' ? 'Bristol type (1–7)' : kind === 'lifestyle' ? 'Sleep (hours)' : 'Rating (optional)'}<input name="severity" type="number" min={kind === 'bowel' ? 1 : 0} max={kind === 'bowel' ? 7 : kind === 'lifestyle' ? 24 : 10} step={kind === 'lifestyle' ? 0.5 : 1} defaultValue={entry?.severity ?? (kind === 'bowel' ? 4 : 3)} required className={`${input} mt-2`} /></label>
+        <label className="block text-sm font-medium">Date & time<input name="date" type="datetime-local" required defaultValue={new Date((entry ? Date.parse(entry.occurredAt) : Date.now()) - new Date(entry?.occurredAt ?? Date.now()).getTimezoneOffset() * 60000).toISOString().slice(0, 16)} className={`${input} mt-2`} /></label>
       </div>
-      <label className="block text-sm font-medium">Notes <span className="font-normal text-slate-600">(optional)</span><textarea name="notes" maxLength={1000} rows={3} placeholder="Anything else you noticed…" className={`${input} mt-2 py-3`} /></label>
+      <label className="block text-sm font-medium">Notes <span className="font-normal text-slate-600">(optional)</span><textarea name="notes" defaultValue={entry?.notes} maxLength={1000} rows={3} placeholder="Anything else you noticed…" className={`${input} mt-2 py-3`} /></label>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button disabled={busy} className={`${button} w-full bg-[#2d545e] text-white hover:bg-[#24454d] disabled:opacity-60`}>{busy ? 'Saving…' : 'Save entry'}<Check className="h-4 w-4" /></button>
     </form>
@@ -106,7 +106,15 @@ function Application({ user, logout }: { user?: User; logout?: () => Promise<voi
     setEntries(next);
     if (!serverMode) { try { localStorage.setItem('ibs-demo-entries-v1', JSON.stringify(next)); } catch { setNotice('Browser storage is unavailable. Entries will only last for this session.'); } }
   }
+  const [editing, setEditing] = useState<Entry | null>(null);
   async function saveEntry(entry: Entry) {
+    if (entries.some(e => e.id === entry.id)) {
+      const { id, ...body } = entry;
+      const saved = serverMode ? (await axios.put<Entry>(`/api/v1/diary/${id}`, body, await csrf())).data : entry;
+      persist(entries.map(e => e.id === id ? saved : e));
+      setNotice('Entry updated.');
+      return;
+    }
     if (serverMode) { const { id: _localId, ...body } = entry; const { data } = await axios.post<Entry>('/api/v1/diary', body, await csrf()); persist([data, ...entries]); }
     else persist([entry, ...entries]);
     setNotice(serverMode ? 'Entry saved to your diary.' : 'Entry saved on this browser only.');
@@ -157,7 +165,7 @@ function Application({ user, logout }: { user?: User; logout?: () => Promise<voi
     {!trackerKind && <div className="mb-2 flex flex-wrap gap-2" role="tablist" aria-label="Diary entry filters">{['all', 'symptom', 'food', 'lifestyle', 'bowel'].map(k => <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} className={`${button} !px-3 ${filter === k ? 'bg-[#eaf2ec] text-[#28574d]' : 'text-slate-600 hover:bg-slate-50'}`}>{k === 'all' ? 'All entries' : kindLabels[k]}</button>)}</div>}
     <div className="divide-y divide-[#edf0ed]">{filtered.slice(0, page === '/' ? 4 : 30).map(entry => {
       const Icon = entry.kind === 'food' ? Utensils : entry.kind === 'lifestyle' ? Moon : entry.kind === 'bowel' ? Waves : Activity;
-      return <div key={entry.id} className="flex items-center gap-3 py-4"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${entry.kind === 'food' ? 'bg-[#fff1dc] text-[#966526]' : entry.kind === 'symptom' ? 'bg-[#fcefeb] text-[#aa6953]' : 'bg-[#eaf2ed] text-[#4b7668]'}`}><Icon className="h-[18px] w-[18px]" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{entry.title}</p><p className="mt-1 truncate text-xs text-slate-600">{entry.notes || kindLabels[entry.kind]}</p></div>{entry.kind === 'symptom' && <span className="rounded-md bg-[#fff4df] px-2 py-1 text-xs text-[#805d2b]">{entry.severity}/10</span>}<span className="text-xs text-slate-600">{new Date(entry.occurredAt).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', timeZone: preferences.timezone })}<br />{new Date(entry.occurredAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: preferences.timezone })}</span>{page !== '/' && <button aria-label={`Delete ${entry.title}`} onClick={() => removeEntry(entry.id)} className={`${button} !px-2 text-slate-600 hover:text-red-700`}><Trash2 className="h-4 w-4" /></button>}</div>;
+      return <div key={entry.id} className="flex items-center gap-3 py-4"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${entry.kind === 'food' ? 'bg-[#fff1dc] text-[#966526]' : entry.kind === 'symptom' ? 'bg-[#fcefeb] text-[#aa6953]' : 'bg-[#eaf2ed] text-[#4b7668]'}`}><Icon className="h-[18px] w-[18px]" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{entry.title}</p><p className="mt-1 truncate text-xs text-slate-600">{entry.notes || kindLabels[entry.kind]}</p></div>{entry.kind === 'symptom' && <span className="rounded-md bg-[#fff4df] px-2 py-1 text-xs text-[#805d2b]">{entry.severity}/10</span>}<span className="text-xs text-slate-600">{new Date(entry.occurredAt).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', timeZone: preferences.timezone })}<br />{new Date(entry.occurredAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: preferences.timezone })}</span>{page !== '/' && <><button onClick={() => setEditing(entry)} className={`${button} !px-2 text-[#356b60]`} aria-label={`Edit ${entry.title}`}>Edit</button><button aria-label={`Delete ${entry.title}`} onClick={() => removeEntry(entry.id)} className={`${button} !px-2 text-slate-600 hover:text-red-700`}><Trash2 className="h-4 w-4" /></button></>}</div>;
     })}{!filtered.length && <p className="py-10 text-center text-sm text-slate-600">No entries in this period. Add a check-in to get started.</p>}</div>
   </Panel>;
 
@@ -195,6 +203,7 @@ function Application({ user, logout }: { user?: User; logout?: () => Promise<voi
       </main>
     </div>
     {entryKind && <EntryDialog initialKind={entryKind} close={() => setEntryKind(null)} save={saveEntry} />}
+    {editing && <EntryDialog entry={editing} initialKind={editing.kind} close={() => setEditing(null)} save={saveEntry} />}
     {notice && <div role="status" className="fixed bottom-6 right-6 z-50 flex max-w-[calc(100%-3rem)] items-center gap-3 rounded-xl border border-[#c7d8c5] bg-white px-5 py-4 text-sm text-[#355e40] shadow-lg"><CircleHelp className="h-5 w-5 shrink-0" />{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')} className="flex h-11 w-11 shrink-0 items-center justify-center"><X className="h-4 w-4" /></button></div>}
   </div>;
 }

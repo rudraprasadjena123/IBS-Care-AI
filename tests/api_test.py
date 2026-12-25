@@ -95,6 +95,10 @@ check("A can create an entry", status == 201)
 
 if created:
     path = "/diary/" + created["id"]
+    changed = dict(entry, severity=6)
+    status, updated = a.call("PUT", path, changed)
+    check("A can edit the entry", status == 200 and updated["severity"] == 6)
+    check("B cannot edit A's entry", b.call("PUT", path, entry)[0] == 404)
     check("B cannot see A's entry", b.call("GET", "/diary") == (200, []))
     check("B cannot delete A's entry", b.call("DELETE", path)[0] == 404)
     check("A still has the entry", [e["id"] for e in a.call("GET", "/diary")[1]] == [created["id"]])
