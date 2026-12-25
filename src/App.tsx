@@ -3,6 +3,7 @@ import { BrowserRouter, Link, NavLink, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { Patterns } from './Patterns';
 import { DeleteAccount } from './DeleteAccount';
+import { TitleField } from './TitleField';
 import { AuthGate, csrf, type User } from './Auth';
 import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Droplets, FileText, Heart, HeartPulse, LayoutDashboard, Leaf, Menu, MessageCircle, Moon, Plus, Settings, ShieldCheck, Sparkles, Sprout, Sun, Trash2, Utensils, Waves, X } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -70,7 +71,7 @@ function EntryDialog({ close, save, initialKind }: { close: () => void; save: (e
       catch { setError('Could not save your entry. Please try again.'); } finally { setBusy(false); }
     }}>
       <label className="block text-sm font-medium">Entry type<select value={kind} onChange={e => setKind(e.target.value)} className={`${input} mt-2`}>{Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label className="block text-sm font-medium">What would you like to record?<input autoFocus name="title" required maxLength={120} placeholder={kind === 'food' ? 'e.g. Oatmeal and blueberries' : 'e.g. Abdominal discomfort'} className={`${input} mt-2`} /></label>
+      <label className="block text-sm font-medium">What would you like to record?<TitleField kind={kind} className={`${input} mt-2`} /></label>
       <div className="grid grid-cols-2 gap-4">
         <label className="block text-sm font-medium">{kind === 'symptom' ? 'Severity (0–10)' : kind === 'bowel' ? 'Bristol type (1–7)' : kind === 'lifestyle' ? 'Sleep (hours)' : 'Rating (optional)'}<input name="severity" type="number" min={kind === 'bowel' ? 1 : 0} max={kind === 'bowel' ? 7 : kind === 'lifestyle' ? 24 : 10} step={kind === 'lifestyle' ? 0.5 : 1} defaultValue={kind === 'bowel' ? 4 : 3} required className={`${input} mt-2`} /></label>
         <label className="block text-sm font-medium">Date & time<input name="date" type="datetime-local" required defaultValue={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} className={`${input} mt-2`} /></label>
