@@ -48,7 +48,7 @@ public class SecurityConfiguration {
                     "/api/v1/auth/login",
                     "/api/v1/auth/csrf"
                 ).permitAll()
-                .requestMatchers("/api/v1/auth/me", "/api/v1/diary/**").authenticated()
+                .requestMatchers("/api/v1/auth/me", "/api/v1/diary/**", "/api/v1/analytics/**").authenticated()
                 .anyRequest().denyAll())
             .logout(logout -> logout
                 .logoutUrl("/api/v1/auth/logout")
