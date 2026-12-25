@@ -59,3 +59,11 @@ test('requires a 12 character password to register', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Create an account' }));
   expect(screen.getByLabelText(/^Password/).getAttribute('minlength')).toBe('12');
 });
+
+test('requires consent to the privacy notice to register', async () => {
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Create an account' }));
+  const box = screen.getByRole<HTMLInputElement>('checkbox');
+  expect(box.required).toBe(true);
+  expect(box.checked).toBe(false);
+});

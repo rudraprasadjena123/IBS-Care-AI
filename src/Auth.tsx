@@ -47,7 +47,7 @@ export function AuthGate({ children }: { children: (user: User, logout: () => Pr
     setError('');
     try {
       if (register) {
-        await axios.post('/api/v1/auth/register', { ...login, displayName: String(data.get('displayName')) }, await csrf());
+        await axios.post('/api/v1/auth/register', { ...login, displayName: String(data.get('displayName')), acceptedPrivacy: data.get('consent') === 'on' }, await csrf());
         setRegister(false);
       }
       const response = await axios.post<User>('/api/v1/auth/login', login, await csrf());
@@ -75,6 +75,19 @@ export function AuthGate({ children }: { children: (user: User, logout: () => Pr
           {register && <label className="block text-sm font-medium">Name<input className={field} name="displayName" required minLength={2} maxLength={80} autoComplete="name" /></label>}
           <label className="block text-sm font-medium">Email<input className={field} name="email" type="email" required maxLength={254} autoComplete="email" /></label>
           <label className="block text-sm font-medium">Password<input className={field} name="password" type="password" required minLength={register ? 12 : undefined} maxLength={72} autoComplete={register ? 'new-password' : 'current-password'} />{register && <span className="mt-1 block text-xs font-normal text-slate-600">At least 12 characters</span>}</label>
+          {register && <>
+            <details className="rounded-lg bg-[#f2f6ef] p-3 text-xs leading-5 text-slate-700"><summary className="cursor-pointer text-sm font-medium">Privacy notice</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-4">
+                <li>We store your name, email, a hashed password and your diary entries, to run your diary.</li>
+                <li>Other users cannot see your entries. Whoever runs the server or database can, and the app does not encrypt them.</li>
+                <li>A cookie keeps you signed in. Server logs record IP addresses. Fonts load from Google, which receives your IP address.</li>
+                <li>No entries are sent to an outside AI service.</li>
+                <li>You can delete your account and entries in Profile &amp; settings. Copies in any backups are not removed by this.</li>
+                <li>Questions go to the person who runs this copy of the app.</li>
+              </ul>
+            </details>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" required className="mt-1 h-4 w-4" />I have read the privacy notice and agree. I will use test data only.</label>
+          </>}
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <button disabled={busy} className="min-h-11 w-full rounded-lg bg-[#2d545e] px-4 text-sm font-medium text-white hover:bg-[#24454d] disabled:opacity-60">{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
         </form>

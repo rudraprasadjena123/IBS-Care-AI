@@ -48,7 +48,8 @@ def new_user():
     email = f"test-{secrets.token_hex(6)}@example.com"
     password = secrets.token_urlsafe(18)
     check("register", client.call("POST", "/auth/register",
-          {"email": email, "password": password, "displayName": "API Test"})[0] == 201)
+          {"email": email, "password": password, "displayName": "API Test",
+           "acceptedPrivacy": True})[0] == 201)
     check("login", client.call("POST", "/auth/login",
           {"email": email, "password": password})[0] == 200)
     client.email, client.password = email, password
@@ -58,6 +59,10 @@ def new_user():
 anonymous = Client()
 check("anonymous cannot read a diary", anonymous.call("GET", "/diary")[0] in (401, 403))
 check("public demo API is closed", anonymous.call("GET", "/demo/entries")[0] in (401, 403))
+
+check("registration without consent is refused", anonymous.call("POST", "/auth/register",
+      {"email": f"no-{secrets.token_hex(6)}@example.com", "password": secrets.token_urlsafe(18),
+       "displayName": "No Consent", "acceptedPrivacy": False})[0] == 400)
 
 a, b = new_user(), new_user()
 entry = {"kind": "symptom", "title": "Abdominal pain", "severity": 4,
