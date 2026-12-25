@@ -51,6 +51,7 @@ def new_user():
           {"email": email, "password": password, "displayName": "API Test"})[0] == 201)
     check("login", client.call("POST", "/auth/login",
           {"email": email, "password": password})[0] == 200)
+    client.email, client.password = email, password
     return client
 
 
@@ -75,6 +76,19 @@ if created:
     check("B's analytics exclude A's data", status == 200 and result["days"] == [])
     check("A can delete the entry", a.call("DELETE", path)[0] == 204)
 
+a.call("POST", "/diary", entry)
+check("wrong password cannot delete an account",
+      a.call("POST", "/auth/delete-account", {"password": "wrong-password"})[0] == 400)
+check("B can delete their account",
+      b.call("POST", "/auth/delete-account", {"password": b.password})[0] == 204)
+check("B is signed out", b.call("GET", "/auth/me")[0] in (401, 403))
+check("B cannot sign in again",
+      b.call("POST", "/auth/login", {"email": b.email, "password": b.password})[0] != 200)
+check("A's entry is unaffected", len(a.call("GET", "/diary")[1]) == 1)
+check("A can delete an account that has entries",
+      a.call("POST", "/auth/delete-account", {"password": a.password})[0] == 204)
+check("A is signed out", a.call("GET", "/auth/me")[0] in (401, 403))
+a = new_user()
 check("A can log out", a.call("POST", "/auth/logout")[0] == 204)
 check("diary is closed after logout", a.call("GET", "/diary")[0] in (401, 403))
 
