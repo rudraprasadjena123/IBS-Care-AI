@@ -10,6 +10,22 @@ import urllib.request
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8088") + "/api/v1"
 
 
+MAIL = "http://mailpit:8025/api/v1"
+
+
+def mail_token(email, purpose):
+    for _ in range(10):
+        time.sleep(1)
+        with urllib.request.urlopen(f"{MAIL}/search?query=to:{email}", timeout=10) as response:
+            messages = json.load(response)["messages"]
+        for message in messages:
+            with urllib.request.urlopen(f"{MAIL}/message/{message['ID']}", timeout=10) as response:
+                text = json.load(response)["Text"]
+            if f"#{purpose}=" in text:
+                return text.split(f"#{purpose}=")[1].split()[0]
+    return "missing"
+
+
 class Client:
     def __init__(self):
         jar = http.cookiejar.CookieJar()
@@ -50,6 +66,11 @@ def new_user():
     check("register", client.call("POST", "/auth/register",
           {"email": email, "password": password, "displayName": "API Test",
            "acceptedPrivacy": True})[0] == 201)
+    credentials = {"email": email, "password": password}
+    check("unverified account cannot sign in", client.call("POST", "/auth/login", credentials)[0] != 200)
+    token = {"token": mail_token(email, "verify")}
+    check("emailed link verifies the account", client.call("POST", "/auth/verify", token)[0] == 204)
+    check("verify link works only once", client.call("POST", "/auth/verify", token)[0] == 400)
     check("login", client.call("POST", "/auth/login",
           {"email": email, "password": password})[0] == 200)
     client.email, client.password = email, password
@@ -94,6 +115,17 @@ check("A can delete an account that has entries",
       a.call("POST", "/auth/delete-account", {"password": a.password})[0] == 204)
 check("A is signed out", a.call("GET", "/auth/me")[0] in (401, 403))
 a = new_user()
+check("forgot does not reveal unknown emails",
+      anonymous.call("POST", "/auth/forgot", {"email": "nobody@example.com"})[0] == 204)
+check("forgot sends a link", anonymous.call("POST", "/auth/forgot", {"email": a.email})[0] == 204)
+reset = {"token": mail_token(a.email, "reset"), "password": secrets.token_urlsafe(18)}
+check("password can be reset", anonymous.call("POST", "/auth/reset", reset)[0] == 204)
+check("reset link works only once", anonymous.call("POST", "/auth/reset", reset)[0] == 400)
+check("old session is signed out", a.call("GET", "/diary")[0] in (401, 403))
+check("old password is refused",
+      a.call("POST", "/auth/login", {"email": a.email, "password": a.password})[0] != 200)
+check("new password works",
+      a.call("POST", "/auth/login", {"email": a.email, "password": reset["password"]})[0] == 200)
 check("A can log out", a.call("POST", "/auth/logout")[0] == 204)
 check("diary is closed after logout", a.call("GET", "/diary")[0] in (401, 403))
 
