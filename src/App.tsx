@@ -129,7 +129,7 @@ function Application({ user, logout }: { user?: User; logout?: () => Promise<voi
   const filtered = recent.filter(e => (!trackerKind || e.kind === trackerKind) && (filter === 'all' || e.kind === filter));
   function exportData() {
     const rows = [['Type', 'Title', 'Value', 'Time (UTC)', 'Notes'], ...recent.map(e => [e.kind, e.title, e.severity, e.occurredAt, e.notes])];
-    const csv = rows.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows.map(row => row.map(v => `"${String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob); const a = document.createElement('a');
     a.href = url; a.download = 'ibs-care-demo-diary.csv'; a.click(); URL.revokeObjectURL(url); setNotice('Diary exported. This file contains demonstration data.');
   }
