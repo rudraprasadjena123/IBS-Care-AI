@@ -28,9 +28,9 @@ class Client:
                     text = response.read()
                     return response.status, json.loads(text) if text else None
             except urllib.error.HTTPError as error:
-                if error.code != 503:
+                if error.code not in (429, 503):
                     return error.code, None
-                time.sleep(3)
+                time.sleep(7)
         return 503, None
 
 

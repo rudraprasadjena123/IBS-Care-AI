@@ -38,8 +38,7 @@ public class SecurityConfiguration {
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                 .sessionFixation(fixation -> fixation.migrateSession()))
             .csrf(csrf -> csrf
-                .csrfTokenRepository(csrfRepository)
-                .ignoringRequestMatchers("/api/v1/demo/**"))
+                .csrfTokenRepository(csrfRepository))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/actuator/health",
