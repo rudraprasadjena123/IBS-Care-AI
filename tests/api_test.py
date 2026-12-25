@@ -1,0 +1,82 @@
+"""API privacy tests against the running app. Uses only the Python standard library."""
+import http.cookiejar
+import json
+import secrets
+import sys
+import time
+import urllib.error
+import urllib.request
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8088") + "/api/v1"
+
+
+class Client:
+    def __init__(self):
+        jar = http.cookiejar.CookieJar()
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+
+    def call(self, method, path, body=None, csrf=True):
+        headers = {"Content-Type": "application/json"}
+        if csrf and method != "GET":
+            headers["X-CSRF-TOKEN"] = self.call("GET", "/auth/csrf")[1]["token"]
+        data = None if body is None else json.dumps(body).encode()
+        for _ in range(5):
+            time.sleep(0.7)  # stay under the Nginx request limit
+            request = urllib.request.Request(BASE + path, data, headers, method=method)
+            try:
+                with self.opener.open(request, timeout=15) as response:
+                    text = response.read()
+                    return response.status, json.loads(text) if text else None
+            except urllib.error.HTTPError as error:
+                if error.code != 503:
+                    return error.code, None
+                time.sleep(3)
+        return 503, None
+
+
+failures = []
+
+
+def check(name, passed):
+    print(("PASS " if passed else "FAIL ") + name)
+    if not passed:
+        failures.append(name)
+
+
+def new_user():
+    client = Client()
+    email = f"test-{secrets.token_hex(6)}@example.com"
+    password = secrets.token_urlsafe(18)
+    check("register", client.call("POST", "/auth/register",
+          {"email": email, "password": password, "displayName": "API Test"})[0] == 201)
+    check("login", client.call("POST", "/auth/login",
+          {"email": email, "password": password})[0] == 200)
+    return client
+
+
+anonymous = Client()
+check("anonymous cannot read a diary", anonymous.call("GET", "/diary")[0] in (401, 403))
+check("public demo API is closed", anonymous.call("GET", "/demo/entries")[0] in (401, 403))
+
+a, b = new_user(), new_user()
+entry = {"kind": "symptom", "title": "Abdominal pain", "severity": 4,
+         "notes": "test", "occurredAt": "2026-12-01T10:00:00Z"}
+
+check("post without CSRF token is refused", a.call("POST", "/diary", entry, csrf=False)[0] == 403)
+status, created = a.call("POST", "/diary", entry)
+check("A can create an entry", status == 201)
+
+if created:
+    path = "/diary/" + created["id"]
+    check("B cannot see A's entry", b.call("GET", "/diary") == (200, []))
+    check("B cannot delete A's entry", b.call("DELETE", path)[0] == 404)
+    check("A still has the entry", [e["id"] for e in a.call("GET", "/diary")[1]] == [created["id"]])
+    status, result = b.call("GET", "/analytics/patterns")
+    check("B's analytics exclude A's data", status == 200 and result["days"] == [])
+    check("A can delete the entry", a.call("DELETE", path)[0] == 204)
+
+check("A can log out", a.call("POST", "/auth/logout")[0] == 204)
+check("diary is closed after logout", a.call("GET", "/diary")[0] in (401, 403))
+
+print(f"\n{len(failures)} failed" if failures else "\nAll checks passed")
+sys.exit(1 if failures else 0)
