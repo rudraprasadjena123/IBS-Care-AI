@@ -43,6 +43,7 @@ public class UserAccount implements UserDetails {
         this.passwordHash = passwordHash;
         this.displayName = displayName;
         this.createdAt = createdAt;
+        this.emailVerified = true;
     }
 
     public String getId() { return id; }

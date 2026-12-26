@@ -62,7 +62,7 @@ export function AuthGate({ children }: { children: (user: User, logout: () => Pr
       if (mode === 'register') {
         await send('register', { email, password, displayName: String(data.get('displayName')), acceptedPrivacy: data.get('consent') === 'on' });
         setMode('login');
-        setMessage('Check your email and open the link to confirm your account.');
+        setMessage('Account created. You can sign in now.');
       } else if (mode === 'forgot') {
         await send('forgot', { email });
         setMessage('If that account exists, a reset link has been sent.');
